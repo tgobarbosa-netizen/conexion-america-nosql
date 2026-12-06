@@ -12,7 +12,7 @@ def alerta_retencao(limite: int = 5):
             {"avaliacao_aluno.nota_aula": {"$lte": 3}},
             {"avaliacao_aluno.nota_escola_plataforma": {"$lte": 3}}
         ]},
-        {"_id": 0, "aula_id": 1, "supabase_aluno_id": 1, "professor_nome": 1, "avaliacao_aluno": 1}
+        {"_id": 0, "aula_id": 1, "supabase_aluno_id": 1, "aluno_nome": 1, "professor_nome": 1, "avaliacao_aluno": 1}
     ).sort("data", -1).limit(limite))
 
 

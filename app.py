@@ -1,5 +1,6 @@
 # Portal Conexión América — Simulação de Produção (MongoDB + Neo4j + Gemini)
 # Executar na raiz do projeto: streamlit run app.py
+import os
 from datetime import datetime
 import pandas as pd
 import streamlit as st
@@ -16,6 +17,7 @@ from src.queries.analytics import (
     listar_topicos,
 )
 from src.ai_assistant.lesson_planner import gerar_plano_aula_ia
+from src.config.database import get_mongo_db
 
 st.set_page_config(
     page_title="Conexión América | Plataforma Pedagógica",
@@ -83,19 +85,32 @@ st.markdown(
     """
     <div class="main-header">
         <h1>🌎 Conexión América — Ecossistema Pedagógico 1-on-1</h1>
-        <p>Simulação integrada de ambiente escolar • Persistência Poliglota (Supabase Schema + MongoDB Atlas + Neo4j AuraDB + Gemini)</p>
+        <p>Protótipo acadêmico com dados sintéticos • Persistência Poliglota (MongoDB Atlas + Neo4j AuraDB + Gemini)</p>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-# Carregar dados base do grafo
-alunos = listar_alunos()
+# Carregar dados base do grafo (se o Neo4j estiver fora do ar, a página para aqui com um aviso)
+try:
+    alunos = listar_alunos()
+except Exception as e:
+    st.error("Não foi possível conectar ao Neo4j. Verifique se a instância está 'Running' em console.neo4j.io.")
+    st.caption(f"Detalhe técnico: {e}")
+    st.stop()
+
+# Teste real de conexão com o MongoDB (comando ping)
+try:
+    get_mongo_db().command("ping")
+    mongo_ok = True
+except Exception:
+    mongo_ok = False
+gemini_ok = bool(os.getenv("GEMINI_API_KEY")) and "sua_chave" not in os.getenv("GEMINI_API_KEY", "")
 opcoes_alunos = {f"{a['nome']} • {a['idioma']} ({a['id']})": a for a in alunos}
 
 # ---------- BARRA LATERAL (SIMULAÇÃO DE LOGIN E AMBIENTE) ----------
 with st.sidebar:
-    st.image("https://img.icons8.com/fluency/96/globe-americas.png", width=64)
+    st.markdown("## 🌎")
     st.markdown("### Acesso ao Portal")
     perfil_acesso = st.radio(
         "Simular visão de:",
@@ -116,9 +131,9 @@ with st.sidebar:
         )
 
     st.divider()
-    st.caption("🟢 MongoDB Atlas: Conectado")
-    st.caption("🟢 Neo4j AuraDB: Conectado")
-    st.caption("🟢 Google Gemini: Ativo (com fallback)")
+    st.caption("🟢 Neo4j AuraDB: conectado")
+    st.caption("🟢 MongoDB Atlas: conectado" if mongo_ok else "🔴 MongoDB Atlas: sem conexão (verifique o IP no Network Access)")
+    st.caption("🟢 Google Gemini: chave configurada (com fallback)" if gemini_ok else "🟡 Google Gemini: sem chave (modo contingência)")
 
 # ==============================================================================
 # VISÃO 1: SALA DO PROFESSOR (PRÉ-AULA + IA + DIÁRIO DE CLASSE)
@@ -239,7 +254,7 @@ elif perfil_acesso == "🎓 Portal do Aluno (Pós-Aula)":
                 "idioma": aluno["idioma"],
                 "data": datetime.now(),
                 "topico_principal": topico,
-                "origem": "simulacao_portal",
+                "origem": "sintetico",
                 "feedback_professor": {
                     "desempenho_fala": desempenho_fala,
                     "dificuldade_identificada": dificuldade,
@@ -271,8 +286,9 @@ elif perfil_acesso == "🎓 Portal do Aluno (Pós-Aula)":
                     with st.container(border=True):
                         st.markdown(f"### 👨‍🏫 {r.get('professor', 'Professor')}")
                         st.write(f"**Interesses em comum:** {', '.join(r.get('interesses_comuns', []))}")
-                        st.write(f"**Afinidade:** {r.get('qtd_interesses', 1)} tema(s)")
-                        st.button("📅 Agendar Aula Experimental", key=f"btn_agendar_{idx}", use_container_width=True)
+                        st.write(f"**Afinidade:** {len(r.get('interesses_comuns', []))} tema(s)")
+                        if st.button("📅 Agendar Aula Experimental", key=f"btn_agendar_{idx}", use_container_width=True):
+                            st.info("Ilustrativo: em produção, o agendamento ficaria no Supabase.")
         else:
             st.info("Nenhum professor encontrado com interesses em comum para este idioma.")
 
