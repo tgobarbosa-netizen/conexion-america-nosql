@@ -3,5 +3,7 @@ neo4j>=5.15.0
 python-dotenv>=1.0.0
 faker>=24.0.0
 google-genai>=0.3.0
+certifi>=2024.2.2
 pandas>=2.2.0
+streamlit>=1.35.0
 aiohttp>=3.9.0

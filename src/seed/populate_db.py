@@ -2,10 +2,10 @@ import os
 import hashlib
 import random
 from datetime import datetime, timedelta
-import pandas as pd
 from faker import Faker
 from dotenv import load_dotenv
 from src.config.database import get_mongo_db, get_neo4j_driver
+from src.crud.operations import atualizar_grafo_aula
 
 load_dotenv()
 fake = Faker("pt_BR")
@@ -13,7 +13,7 @@ Faker.seed(42)
 random.seed(42)
 
 MODO = os.getenv("MODO_OPERACAO", "HOMOLOGACAO")
-SALT = os.getenv("ANON_SALT", "conexion_segredo_2026")
+SALT = os.getenv("ANON_SALT")  # sem valor padrão: o sal fica só no .env
 
 PROFESSORES = [
     {"id": "prof_01", "nome": "Minael", "idioma": "Espanhol", "especialidades": ["Negócios", "Conversação", "Cultura Latina"]},
@@ -34,16 +34,25 @@ TOPICOS = [
 
 INTERESSES = ["Negócios", "Viagens", "Cultura Latina", "Entrevistas Tech", "Cultura Pop"]
 
+
 def anonimizar_id(valor_original: str, prefixo: str) -> str:
+    """Pseudonimiza um ID: SHA-256 de (sal + valor), truncado em 8 caracteres."""
     hash_obj = hashlib.sha256(f"{SALT}_{valor_original}".encode())
     return f"{prefixo}_{hash_obj.hexdigest()[:8]}"
 
+
 def popular_bancos(qtd_alunos=15, qtd_aulas=45):
+    # Proteções: o seed apaga os dois bancos, então só roda em homologação e com sal definido.
+    if MODO != "HOMOLOGACAO":
+        raise SystemExit(f"Seed bloqueado: MODO_OPERACAO={MODO}. Use apenas em HOMOLOGACAO.")
+    if not SALT:
+        raise SystemExit("Defina ANON_SALT no arquivo .env antes de rodar o seed.")
+
     print(f"Iniciando carga em modo: {MODO}...")
     db = get_mongo_db()
     driver = get_neo4j_driver()
 
-    # Limpa apenas a coleção do projeto atual
+    # Limpa a coleção e o grafo do projeto (ambiente de homologação)
     db.diarios_aula.delete_many({})
 
     with driver.session() as session:
@@ -71,10 +80,11 @@ def popular_bancos(qtd_alunos=15, qtd_aulas=45):
                     MERGE (t1)-[:PREREQUISITO_PARA]->(t2)
                 """, prereq=top["prerequisito"], nome=top["nome"])
 
-        # 2. Gera Alunos (simulando IDs anonimizados vindos do Supabase)
+        # 2. Gera Alunos (IDs pseudonimizados, simulando IDs que viriam do Supabase)
         alunos = []
         for idx in range(1, qtd_alunos + 1):
             idioma = random.choice(["Espanhol", "Inglês"])
+            # usr_001 tem ID fixo para ser usado nos testes e nas consultas de exemplo
             aluno_id = anonimizar_id(f"supabase_real_id_{idx}", "usr") if idx > 1 else "usr_001"
             aluno = {
                 "id": aluno_id,
@@ -92,16 +102,16 @@ def popular_bancos(qtd_alunos=15, qtd_aulas=45):
                 MERGE (a)-[:INTERESSE_EM]->(i)
             """, **aluno)
 
-        # 3. Gera 45 Diários de Aula (MongoDB) + Relacionamentos de Avaliação (Neo4j)
+        # 3. Gera os diários de aula (MongoDB)
         documentos_mongo = []
-        for idx in range(1, qtd_aulas + 1):
+        for _ in range(qtd_aulas):
             aluno = random.choice(alunos)
             profs_idioma = [p for p in PROFESSORES if p["idioma"] == aluno["idioma"]]
             prof = random.choice(profs_idioma)
             topicos_idioma = [t for t in TOPICOS if t["idioma"] == aluno["idioma"]]
             topico = random.choice(topicos_idioma)
 
-            # Simula cenário de risco de churn no aluno usr_001 para validar a Consulta 1
+            # Cenário plantado: usr_001 com notas baixas, para validar o alerta de retenção (Consulta 1)
             if aluno["id"] == "usr_001":
                 nota_aula, nota_prof, nota_conteudo, nota_escola = 2, 3, 2, 2
                 dificuldade = "Dificuldade na estrutura gramatical e ritmo acelerado"
@@ -118,16 +128,15 @@ def popular_bancos(qtd_alunos=15, qtd_aulas=45):
                     "Bom conteúdo, gostaria de mais exercícios de escuta."
                 ])
 
-            data_aula = datetime.now() - timedelta(days=random.randint(1, 60))
-            aula_doc = {
-                "aula_id": f"AULA_{idx:04d}",
+            documentos_mongo.append({
                 "supabase_aluno_id": aluno["id"],
                 "aluno_nome": aluno["nome"],
                 "supabase_prof_id": prof["id"],
                 "professor_nome": prof["nome"],
                 "idioma": aluno["idioma"],
-                "data": data_aula,
+                "data": datetime.now() - timedelta(days=random.randint(1, 60)),
                 "topico_principal": topico["nome"],
+                "origem": "sintetico",
                 "feedback_professor": {
                     "desempenho_fala": random.randint(3, 5),
                     "dificuldade_identificada": dificuldade,
@@ -140,27 +149,19 @@ def popular_bancos(qtd_alunos=15, qtd_aulas=45):
                     "nota_escola_plataforma": nota_escola,
                     "comentario": comentario_aluno
                 }
-            }
-            documentos_mongo.append(aula_doc)
+            })
 
-            rel_tipo = "TEM_DIFICULDADE" if nota_conteudo <= 3 else "DOMINA"
-            session.run(f"""
-                MATCH (a:Aluno {{id: $aluno_id}}), (p:Professor {{id: $prof_id}}), (t:Topico {{nome: $topico}}), (e:Escola {{nome: 'Conexión América'}})
-                MERGE (a)-[rp:AVALIOU_PROFESSOR]->(p)
-                ON CREATE SET rp.soma_notas = $nota_prof, rp.qtd = 1, rp.media = toFloat($nota_prof)
-                ON MATCH SET rp.soma_notas = rp.soma_notas + $nota_prof, rp.qtd = rp.qtd + 1, rp.media = toFloat(rp.soma_notas + $nota_prof) / (rp.qtd + 1)
-
-                MERGE (a)-[rt:{rel_tipo}]->(t)
-                SET rt.ultima_nota_conteudo = $nota_conteudo
-
-                MERGE (a)-[re:AVALIOU_ESCOLA]->(e)
-                SET re.ultima_nota = $nota_escola
-            """, aluno_id=aluno["id"], prof_id=prof["id"], topico=topico["nome"],
-                 nota_prof=nota_prof, nota_conteudo=nota_conteudo, nota_escola=nota_escola)
+        # 4. Ordena por data: o estado DOMINA/TEM_DIFICULDADE no grafo
+        #    precisa refletir a aula mais recente de cada aluno.
+        documentos_mongo.sort(key=lambda d: d["data"])
+        for idx, aula_doc in enumerate(documentos_mongo, start=1):
+            aula_doc["aula_id"] = f"AULA_{idx:04d}"
+            atualizar_grafo_aula(session, aula_doc)
 
         db.diarios_aula.insert_many(documentos_mongo)
         print(f"Concluído! {len(documentos_mongo)} registros inseridos no MongoDB Atlas e grafo populado no Neo4j AuraDB.")
     driver.close()
+
 
 if __name__ == "__main__":
     popular_bancos()
