@@ -334,4 +334,4 @@ else:
                     for r in ranking
                 ]
             )
-            st.dataframe(df_rank, hide_index=True, use_container_width=True)git status
+            st.dataframe(df_rank, hide_index=True, use_container_width=True)
