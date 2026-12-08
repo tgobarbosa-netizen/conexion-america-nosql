@@ -1,4 +1,5 @@
 import os
+import certifi
 from dotenv import load_dotenv
 from pymongo import MongoClient
 from neo4j import GraphDatabase
@@ -10,7 +11,8 @@ def get_mongo_db():
     db_name = os.getenv("MONGO_DB_NAME", "conexion_america")
     if not uri:
         raise ValueError("MONGO_URI não encontrada no arquivo .env")
-    client = MongoClient(uri)
+    # certifi fornece a cadeia de certificados atualizada (evita erro de SSL no Windows)
+    client = MongoClient(uri, tlsCAFile=certifi.where())
     return client[db_name]
 
 def get_neo4j_driver():

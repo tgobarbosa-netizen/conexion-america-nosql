@@ -1,6 +1,12 @@
 # Conexión América — Persistência Poliglota com MongoDB e Neo4j
 
-Projeto final, em dupla, da disciplina de **Banco de Dados NoSQL** (3º semestre — Ciência de Dados e Inteligência Artificial, Centro Universitário Senac-RS).
+Projeto final, em dupla, da disciplina de **Banco de Dados NoSQL** (3º semestre — Ciência de Dados e Inteligência Artificial, Centro Universitário Senac-RS, 2026/2).
+
+**Autores:** Pedro Cordeiro Júnior e Thiago Barbosa · **Professor:** Lucas G. F. Alves
+
+📄 [Relatório técnico](docs/relatorio_tecnico.pdf) · 📊 [Apresentação](docs/apresentacao.pdf)
+
+> **Versão publicada após triagem de segurança.** Antes de tornar o repositório público, revisamos o código e o histórico de commits: não há credenciais, chaves de API, endereços das instâncias em nuvem nem dados reais de alunos ou professores. Para executar o projeto, é preciso criar suas próprias contas no MongoDB Atlas, no Neo4j AuraDB e no Google AI Studio (ver [Como executar](#como-executar)).
 
 O projeto simula a camada pedagógica de uma escola de idiomas online com aulas 1-on-1 (inglês e espanhol), inspirada na escola **Conexión América**. **Todos os dados são sintéticos**: nenhum dado real de alunos ou professores da escola é usado.
 
@@ -23,7 +29,7 @@ src/
 app.py                          # Painel do Professor (Streamlit) para a demonstração
 docs/
 ├── relatorio_tecnico.pdf       # relatório técnico (modelo SBC)
-└── img/                        # prints de evidência
+└── apresentacao.pdf            # slides da apresentação
 ```
 
 ## Como executar
@@ -61,7 +67,7 @@ O seed usa sementes fixas, então toda execução gera os mesmos dados: 4 profes
 
 * Credenciais ficam só no `.env`, que não vai para o Git (`.gitignore`). O repositório publica apenas o `.env.example`, sem valores reais.
 * Os IDs de origem passam por SHA-256 com sal secreto (`ANON_SALT`), como passariam com dados reais. Isso é **pseudonimização**, não anonimização: quem conhece o sal consegue recalcular os IDs.
-* As conexões usam TLS (`mongodb+srv://` com `certifi` e `neo4j+s://`).
+* As conexões usam TLS. No MongoDB, o `certifi` fornece a cadeia de certificados (`tlsCAFile=certifi.where()`). No Neo4j, o recomendado é `neo4j+s://`, que valida o certificado. Durante o desenvolvimento no Windows usamos `neo4j+ssc://` para contornar um erro de certificado (seção 4 do relatório); esse modo criptografa a conexão, mas **não** valida o certificado, então não deve ser usado em produção.
 * O seed só roda com `MODO_OPERACAO=HOMOLOGACAO`.
 
 ## Limitações
