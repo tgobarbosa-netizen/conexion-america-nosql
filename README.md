@@ -4,7 +4,7 @@ Projeto final, em dupla, da disciplina de **Banco de Dados NoSQL** (3º semestre
 
 **Autores:** Pedro Cordeiro Júnior e Thiago Barbosa · **Professor:** Lucas G. F. Alves
 
-📄 [Relatório técnico](docs/relatorio_tecnico.pdf) · 📊 [Apresentação](docs/apresentacao.pdf)
+📄 [Relatório técnico](docs/Trabalho_Final_Banco_de_Dados_no_SQL.pdf) · 📊 [Apresentação](docs/apresentacao_final_conexion_america.pptx.pdf)
 
 > **Versão publicada após triagem de segurança.** Antes de tornar o repositório público, revisamos o código e o histórico de commits: não há credenciais, chaves de API, endereços das instâncias em nuvem nem dados reais de alunos ou professores. Para executar o projeto, é preciso criar suas próprias contas no MongoDB Atlas, no Neo4j AuraDB e no Google AI Studio (ver [Como executar](#como-executar)).
 
@@ -28,8 +28,9 @@ src/
 └── ai_assistant/lesson_planner.py  # dossiê híbrido + Gemini com fallback
 app.py                          # Painel do Professor (Streamlit) para a demonstração
 docs/
-├── relatorio_tecnico.pdf       # relatório técnico (modelo SBC)
-└── apresentacao.pdf            # slides da apresentação
+├── Trabalho_Final_Banco_de_Dados_no_SQL.pdf      # relatório técnico (modelo SBC)
+└── apresentacao_final_conexion_america.pptx.pdf  # slides da apresentação
+
 ```
 
 ## Como executar
